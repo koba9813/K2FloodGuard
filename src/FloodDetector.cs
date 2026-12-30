@@ -55,11 +55,17 @@ namespace K2FloodGuard
         }
     }
 
+    public interface IInputDetector
+    {
+        DetectorResult ProcessDown(uint scanCode, long nowMs);
+        void Reset();
+    }
+
     /// <summary>
     /// K2 の暴発ログに現れた、人間ではありえない速度の数字段入力を検出する。
     /// キーの内容を保存せず、スキャンコードと時刻だけを短時間保持する。
     /// </summary>
-    public sealed class FloodDetector
+    public sealed class FloodDetector : IInputDetector
     {
         private struct TimedScan
         {

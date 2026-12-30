@@ -3,3 +3,5 @@
 *.bat text eol=crlf
 *.md text eol=lf
 *.manifest text eol=lf
+*.py text eol=lf
+*.json text eol=lf

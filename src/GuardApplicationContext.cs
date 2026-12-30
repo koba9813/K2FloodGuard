@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 
 namespace K2FloodGuard
@@ -14,13 +15,15 @@ namespace K2FloodGuard
         private readonly ToolStripMenuItem statusItem;
         private readonly ToolStripMenuItem toggleItem;
         private readonly ToolStripMenuItem countItem;
+        private readonly ToolStripMenuItem modelItem;
         private readonly ToolStripMenuItem highItem;
         private readonly ToolStripMenuItem standardItem;
         private readonly ToolStripMenuItem lowItem;
         private readonly System.Windows.Forms.Timer statusTimer;
         private readonly KeyboardHook hook;
 
-        private FloodDetector detector = new FloodDetector(DetectorSettings.Standard());
+        private IInputDetector detector = new FloodDetector(DetectorSettings.Standard());
+        private string modelStatus = "既定ルール";
         private int sensitivityLevel = 1;
         private bool protectionEnabled = true;
         private bool hookFailed;
@@ -34,6 +37,7 @@ namespace K2FloodGuard
 
         public GuardApplicationContext()
         {
+            LoadLearnedModel();
             menu = new ContextMenuStrip();
 
             statusItem = new ToolStripMenuItem("保護中");
@@ -44,6 +48,9 @@ namespace K2FloodGuard
 
             countItem = new ToolStripMenuItem("検知 0 回 / 抑止 0 件");
             countItem.Enabled = false;
+
+            modelItem = new ToolStripMenuItem(modelStatus);
+            modelItem.Enabled = false;
 
             ToolStripMenuItem sensitivityItem = new ToolStripMenuItem("感度");
             highItem = CreateSensitivityItem("高（早く止める）", 0);
@@ -61,6 +68,7 @@ namespace K2FloodGuard
 
             menu.Items.Add(statusItem);
             menu.Items.Add(countItem);
+            menu.Items.Add(modelItem);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(toggleItem);
             menu.Items.Add(sensitivityItem);
@@ -188,6 +196,27 @@ namespace K2FloodGuard
             UpdateMenu();
         }
 
+        private void LoadLearnedModel()
+        {
+            string path = Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "K2FloodGuard.model.json");
+            if (!File.Exists(path))
+                return;
+
+            try
+            {
+                detector = new LearnedDetector(LearningModel.Load(path));
+                modelStatus = "学習モデル: 適用中";
+                sensitivityLevel = -1;
+            }
+            catch (Exception)
+            {
+                // 不正・非公開・訓練誤検知ありのモデルは使わず、安全な既定ルールへ戻す。
+                detector = new FloodDetector(DetectorSettings.Standard());
+                modelStatus = "学習モデル: 読み込み失敗→既定";
+            }
+        }
+
         private void ToggleProtection()
         {
             if (hookFailed)
@@ -226,6 +255,7 @@ namespace K2FloodGuard
 
             sensitivityLevel = level;
             detector = new FloodDetector(newSettings);
+            modelStatus = "既定ルール（手動感度）";
             UpdateSensitivityChecks();
             UpdateMenu();
         }
@@ -245,17 +275,20 @@ namespace K2FloodGuard
             toggleItem.Text = protectionEnabled ? "保護を停止（全入力を通す）" : "保護を再開";
             toggleItem.Enabled = !hookFailed;
             countItem.Text = "検知 " + detectionCount + " 回 / 抑止 " + suppressedCount + " 件";
+            modelItem.Text = modelStatus;
             trayIcon.Text = "K2 Flood Guard - " + state;
         }
 
         private void ShowAbout()
         {
             MessageBox.Show(
-                "K2 Flood Guard 1.0\n\n" +
-                "人間ではありえない速度の数字段入力を検知し、該当キーの down イベントだけを一時的に抑止します。\n\n" +
+                "K2 Flood Guard 1.1\n\n" +
+                "人間ではありえない速度の数字段入力を検知し、該当キーの down イベントだけを一時的に抑止します。\n" +
+                "検出方式: " + modelStatus + "\n\n" +
                 "・キー内容の保存・外部送信はしません\n" +
                 "・管理者権限は不要です\n" +
                 "・検知前の入力は取り消せません\n" +
+                "・前の入力へ Backspace や Ctrl+Z を自動送信することはありません\n" +
                 "・同じパターンを別のキーボードが入力した場合も抑止します\n" +
                 "・管理者権限で動いているアプリには効かない場合があります\n\n" +
                 "K2 本体の故障を修理するソフトではありません。",
