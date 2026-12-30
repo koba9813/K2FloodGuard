@@ -1,0 +1,19 @@
+# Build outputs
+build/
+dist/
+.vs/
+*.user
+*.suo
+
+# Local keyboard evidence may contain private input. Never publish it.
+*.log
+keylog*.txt
+keylog*.csv
+evidence_*.txt
+evidence_*.csv
+stdout*.txt
+stderr*.txt
+
+# Operating system files
+Thumbs.db
+.DS_Store
